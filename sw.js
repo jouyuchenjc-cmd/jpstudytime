@@ -1,5 +1,5 @@
 // 離線支援：有網路時拿最新版，沒網路時用快取
-const CACHE = 'gojuon-v1';
+const CACHE = 'gojuon-v2';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 const FONTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 
