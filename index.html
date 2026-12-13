@@ -97,6 +97,23 @@ textarea{min-height:140px;resize:vertical;line-height:1.7;margin-top:16px}
 .note .btn{padding:10px 4px;font-size:14px;background:var(--low);box-shadow:none}
 .note .btn.cta{background:var(--cta)}
 [hidden]{display:none!important}
+.num-out{min-height:96px;margin-top:20px;text-align:center}
+.num-kana{font-family:var(--jp);font-size:28px;line-height:1.6;overflow-wrap:anywhere}
+.num-kana span{white-space:nowrap}
+.num-roma{font-size:15px;font-weight:600;color:var(--primary-dark);margin-top:8px}
+.nums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.nums .btn{flex-direction:column;gap:4px;padding:14px 6px}
+.nums b{font-size:20px}.nums span{font-family:var(--jp);font-size:17px}
+.nums i{font-style:normal;font-size:12px;color:var(--text2)}
+.btn:disabled{opacity:.5}
+.sub{font-size:15px;font-weight:600;margin:32px 0 16px}
+.tags{display:flex;flex-wrap:wrap;gap:12px}
+.tags span{border-radius:8px;padding:10px 14px;font-size:12px;display:flex;align-items:baseline;gap:8px}
+.tags b{font-family:var(--jp);font-size:24px;font-weight:600}
+.tags .bad{background:var(--bad-subtle)}.tags .good{background:var(--ok-subtle)}
+table{width:100%;border-collapse:collapse;background:var(--surface);border-radius:8px;overflow:hidden;font-size:14px}
+th,td{padding:12px 6px;text-align:center;border-bottom:1px solid var(--low)}
+th{font-size:12px;color:var(--text2);font-weight:600}
 nav{position:fixed;left:0;right:0;bottom:0;background:var(--surface);box-shadow:0 -2px 8px rgba(44,58,74,.12);padding-bottom:env(safe-area-inset-bottom)}
 nav div{max-width:520px;margin:0 auto;display:flex}
 nav button{flex:1;padding:10px 0 8px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;color:var(--text2)}
@@ -114,7 +131,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
   <div id="notice"></div>
   <div class="row-seg" id="filters">
     <div class="seg" id="group"><button data-v="sei">清音</button><button data-v="daku">濁音</button><button data-v="yo">拗音</button></div>
-    <div class="seg" id="speed"><button data-v="0.85">正常</button><button data-v="0.5">慢速</button></div>
+    <div class="seg" id="speed"><button data-v="normal">正常</button><button data-v="slow">慢速</button></div>
   </div>
   <main id="view"></main>
 </div>
@@ -123,6 +140,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
   <button data-v="card"><svg viewBox="0 0 24 24"><rect x="7" y="3" width="13" height="16" rx="2"/><path d="M4 7v12a2 2 0 0 0 2 2h9"/></svg>字卡</button>
   <button data-v="write"><svg viewBox="0 0 24 24"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19zM14 7l3 3"/></svg>手寫</button>
   <button data-v="quiz"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/></svg>測驗</button>
+  <button data-v="num"><svg viewBox="0 0 24 24"><path d="M9 4 7 20M17 4l-2 16M4 9h17M3 15h17"/></svg>數字</button>
   <button data-v="notes"><svg viewBox="0 0 24 24"><path d="M6 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6zM6 3v18M10 8h5M10 12h5"/></svg>筆記</button>
 </div></nav>
 
@@ -146,7 +164,9 @@ const ICON_SOUND = '<svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4zM15.5 
 const KEY = 'gojuon-v1';
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
-const state = Object.assign({script:'h', group:'sei', speed:'0.85', tab:'chart', mode:'listen', pen:'trace', rows:{sei:[0], daku:[0], yo:[0]}, level:{}}, saved);
+const state = Object.assign({script:'h', group:'sei', speed:'normal', tab:'chart', mode:'listen', pen:'trace', days:{}, stats:{}, rows:{sei:[0], daku:[0], yo:[0]}, level:{}}, saved);
+// 舊版存的是語速數字，換成 normal / slow
+if (state.speed !== 'slow' && state.speed !== 'normal') state.speed = state.speed === '0.5' ? 'slow' : 'normal';
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
 
 const show = h => state.script === 'h' ? h : kata(h);
@@ -171,8 +191,12 @@ function speak(text){
   // iOS 16.4 以上：標記為影音播放，嘗試讓靜音模式下也出聲（其他瀏覽器沒有 audioSession，會略過）
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
   synth.cancel();
+  const slow = state.speed === 'slow';
+  // iPhone 的語速調整很不明顯，慢速時另外把假名一拍一拍分開唸
+  if (slow && /^[\u3041-\u30fc\s]+$/.test(text))
+    text = text.replace(/\s/g, '').match(/.[ゃゅょぁぃぅぇぉャュョァィゥェォっッー]*/g).join('、');
   const u = new SpeechSynthesisUtterance(text);
-  u.lang = 'ja-JP'; u.rate = Number(state.speed);
+  u.lang = 'ja-JP'; u.rate = slow ? 0.4 : 1;
   if (voice) u.voice = voice;
   synth.speak(u);
 }
@@ -371,6 +395,126 @@ function writeView(view){
   $('#next').onclick = () => go(1);
 }
 
+// ---- 數字 ----
+// 每段讀音：[平假名, 羅馬拼音]
+const DIGIT = [null,['いち','ichi'],['に','ni'],['さん','san'],['よん','yon'],['ご','go'],['ろく','roku'],['なな','nana'],['はち','hachi'],['きゅう','kyuu']];
+const TEN = {1:['じゅう','juu']};
+const HUNDRED = {1:['ひゃく','hyaku'],3:['さんびゃく','sanbyaku'],6:['ろっぴゃく','roppyaku'],8:['はっぴゃく','happyaku']};
+const THOUSAND = {1:['せん','sen'],3:['さんぜん','sanzen'],8:['はっせん','hassen']};
+const unit = (n, special, kana, roma) => !n ? null : special[n] || [DIGIT[n][0] + kana, DIGIT[n][1] + roma];
+// 四位數一組；big 代表後面接「万、億」
+function group4(n, big){
+  const th = n / 1000 | 0;
+  return [
+    th === 1 && big ? ['いっせん','issen'] : unit(th, THOUSAND, 'せん', 'sen'),
+    unit(n / 100 % 10 | 0, HUNDRED, 'ひゃく', 'hyaku'),
+    unit(n / 10 % 10 | 0, TEN, 'じゅう', 'juu'),
+    n % 10 ? DIGIT[n % 10] : null
+  ].filter(Boolean);
+}
+const MAX_NUMBER = 999999999999;
+function readNumber(n){
+  if (n === 0) return [['ゼロ','zero']];
+  const oku = Math.floor(n / 1e8), man = Math.floor(n / 1e4) % 1e4, rest = n % 1e4;
+  return [
+    ...(oku ? [...group4(oku, true), ['おく','oku']] : []),
+    ...(man ? [...group4(man, true), ['まん','man']] : []),
+    ...group4(rest, false)
+  ];
+}
+// 人數：1、2 是特殊唸法，尾數 4 唸「よ」
+function readPeople(n){
+  if (n === 1) return [['ひとり','hitori']];
+  if (n === 2) return [['ふたり','futari']];
+  const parts = readNumber(n).slice();
+  let [kana, roma] = parts.pop();
+  if (n % 10 === 4) { kana = kana.replace(/よん$/, 'よ'); roma = roma.replace(/yon$/, 'yo'); }
+  parts.push([kana + 'にん', roma + 'nin']);
+  return parts;
+}
+// 時間
+const HOURS = [['れい','rei'],['いち','ichi'],['に','ni'],['さん','san'],['よ','yo'],['ご','go'],['ろく','roku'],['しち','shichi'],['はち','hachi'],['く','ku'],['じゅう','juu'],['じゅういち','juuichi'],['じゅうに','juuni']];
+const MINUTES = [null,['いっぷん','ippun'],['にふん','nifun'],['さんぷん','sanpun'],['よんぷん','yonpun'],['ごふん','gofun'],['ろっぷん','roppun'],['ななふん','nanafun'],['はっぷん','happun'],['きゅうふん','kyuufun']];
+function readTime(h, m){
+  const h12 = h > 12 ? h - 12 : h;
+  const parts = [h < 12 ? ['ごぜん','gozen'] : ['ごご','gogo'], [HOURS[h12][0] + 'じ', HOURS[h12][1] + 'ji']];
+  if (m) {
+    const t = m / 10 | 0, u = m % 10;
+    const tens = t > 1 ? DIGIT[t] : ['',''];
+    if (u) parts.push([(t ? tens[0] + 'じゅう' : '') + MINUTES[u][0], (t ? tens[1] + 'juu' : '') + MINUTES[u][1]]);
+    else parts.push([tens[0] + 'じゅっぷん', tens[1] + 'juppun']);
+  }
+  return parts;
+}
+let timeText = '';
+let numberText = '';
+function numberView(view){
+  const people = state.numMode === 'people', clock = state.numMode === 'time';
+  const read = people ? readPeople : readNumber;
+  view.innerHTML = `
+    <div class="row-seg"><div class="seg" id="nmode"><button data-n="plain">數字</button><button data-n="people">人數</button><button data-n="time">時間</button></div></div>
+    <div class="form">
+      <input id="num" ${clock ? 'type="time" aria-label="時間"' : `inputmode="numeric" autocomplete="off" aria-label="數字" placeholder="${people ? '打人數，例如 4' : '打一個數字，例如 1980'}"`}>
+      <div class="num-out" aria-live="polite"><div class="num-kana"></div><div class="num-roma"></div></div>
+      <div class="btns">
+        <button class="btn primary" id="nhear">${ICON_SOUND}聽發音</button>
+        <button class="btn" id="nrand">隨機出題</button>
+      </div>
+    </div>
+    <p class="hint">${clock ? '常用時間說法，點一下聽發音。30 分也可以說「はん」。' : people ? '常用人數，點一下聽發音。' : '常用數字，點一下聽發音。'}</p>
+    <div class="nums"></div>`;
+  const input = $('#num'), kana = view.querySelector('.num-kana'), roma = view.querySelector('.num-roma'), hear = $('#nhear');
+  let parts = [], hidden = false;
+  const sayParts = list => speak(kata(list.map(x => x[0]).join('')));
+  const update = () => {
+    const raw = input.value.normalize('NFKC').replace(/[,\s]/g, '');
+    if (clock) timeText = input.value; else numberText = input.value;
+    const time = clock && /^(\d\d):(\d\d)/.exec(raw);
+    const ok = clock ? !!time : /^\d+$/.test(raw) && Number(raw) <= MAX_NUMBER;
+    parts = !ok ? [] : clock ? readTime(Number(time[1]), Number(time[2])) : read(Number(raw));
+    hear.disabled = !ok;
+    kana.textContent = hidden ? '？' : ok ? parts.map(x => x[0]).join(' ') : raw ? '請輸入 0 到 999,999,999,999 的整數' : clock ? '選一個時間' : '';
+    // 每段不拆行
+    if (ok && !hidden) kana.replaceChildren(...parts.flatMap(x => {
+      const e = document.createElement('span'); e.textContent = x[0]; return [e, ' '];
+    }));
+    roma.textContent = hidden ? '先聽，再點這裡看答案' : parts.map(x => x[1]).join(' ');
+    if (clock) input.style.visibility = hidden ? 'hidden' : '';
+    else input.type = hidden ? 'password' : 'text';
+  };
+  input.value = clock ? timeText : numberText;
+  input.oninput = () => { hidden = false; update(); };
+  hear.onclick = () => sayParts(parts);
+  view.querySelector('.num-out').onclick = () => { if (hidden) { hidden = false; update(); } };
+  // 隨機出題：藏起答案只播聲音，練聽力
+  $('#nrand').onclick = () => {
+    if (clock) {
+      const two = n => String(n).padStart(2, '0');
+      input.value = two(Math.random() * 24 | 0) + ':' + two(Math.random() * 60 | 0); hidden = true; update(); sayParts(parts); return;
+    }
+    const top = people ? [11, 21, 100][Math.random() * 3 | 0] : [100, 1000, 10000, 100000][Math.random() * 4 | 0];
+    input.value = String(people ? 1 + (Math.random() * (top - 1) | 0) : Math.random() * top | 0); hidden = true; update(); sayParts(parts);
+  };
+  view.querySelectorAll('#nmode button').forEach(b => {
+    b.setAttribute('aria-pressed', b.dataset.n === (state.numMode || 'plain'));
+    b.onclick = () => { state.numMode = b.dataset.n; numberText = ''; save(); render(); };
+  });
+  const clockList = [['1:00',1,0],['4:00',4,0],['7:00',7,0],['9:00',9,0],['1分',0,1],['3分',0,3],['6分',0,6],['10分',0,10],['30分',0,30]]
+    .map(([label, h, m]) => [label, h ? [readTime(h, 0)[1]] : [readTime(0, m)[2]]])
+    .concat([['半', [['はん','han']]], ['何時？', [['なんじ','nanji']]]]);
+  const common = clock ? clockList : people
+    ? [1,2,3,4,5,6,7,8,9,10].map(n => [n + '人', readPeople(n)]).concat([['何人？', [['なんにん','nannin']]]])
+    : [0,1,2,3,4,5,6,7,8,9,10,100,1000,10000,100000000].map(n => [n.toLocaleString('en-US'), readNumber(n)]);
+  common.forEach(([label, list]) => {
+    const b = document.createElement('button');
+    b.className = 'btn';
+    b.innerHTML = `<b>${label}</b><span>${list.map(x => x[0]).join('')}</span><i>${list.map(x => x[1]).join('')}</i>`;
+    b.onclick = () => sayParts(list);
+    view.querySelector('.nums').appendChild(b);
+  });
+  update();
+}
+
 // ---- 筆記 ----
 // 優先存在雲端（只有本人讀得到）；無法使用時退回存在這台裝置
 const LOCAL = 'gojuon-notes';
@@ -501,27 +645,70 @@ function question(prev){
   }
   return {a, opts:shuffle(opts), picked:null};
 }
+const ROUND = 20;
+const today = () => { const d = new Date(), two = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`; };
+const newRound = prev => Object.assign(question(prev), {right:0, total:0, log:{}, finished:false});
+const tags = (list, empty, cls) => list.length
+  ? `<div class="tags">${list.map(([kana, note]) => `<span class="${cls}"><b>${kana}</b>${note}</span>`).join('')}</div>`
+  : `<p class="hint">${empty}</p>`;
+
+function quizResult(view){
+  const all = Object.entries(quiz.log);
+  const bad = all.filter(([, v]) => v.w).sort((a,b) => b[1].w - a[1].w);
+  const good = all.filter(([, v]) => !v.w).sort((a,b) => b[1].r - a[1].r);
+  const p = document.createElement('div');
+  p.innerHTML = `
+    <div class="panel">
+      <div class="roma">${quiz.right} / ${quiz.total}</div>
+      <div class="word">這一輪的正確率 ${Math.round(quiz.right / quiz.total * 100)}%</div>
+    </div>
+    <h2 class="sub">需要加強（錯的次數）</h2>${tags(bad.map(([k, v]) => [k, '錯 ' + v.w]), '這一輪全部答對。', 'bad')}
+    <h2 class="sub">比較熟練（沒有答錯）</h2>${tags(good.map(([k, v]) => [k, '對 ' + v.r]), '這一輪還沒有全對的字。', 'good')}
+    <div class="btns"><button class="btn cta" id="again">再測一輪</button></div>`;
+  view.appendChild(p);
+  $('#again').onclick = () => { quiz = newRound(); render(); if (state.mode === 'listen') say(quiz.a); };
+}
+
+function records(view){
+  const days = Object.entries(state.days).sort((a,b) => b[0].localeCompare(a[0]));
+  const stats = Object.entries(state.stats);
+  const bad = stats.filter(([, v]) => v.w).sort((a,b) => b[1].w - a[1].w).slice(0, 10);
+  const good = stats.filter(([, v]) => v.r >= 3 && v.r >= v.w * 4).sort((a,b) => b[1].r - a[1].r);
+  const p = document.createElement('div');
+  p.innerHTML = `
+    <h2 class="sub">每日記錄</h2>
+    ${days.length ? `<table><thead><tr><th>日期</th><th>題數</th><th>答對</th><th>正確率</th></tr></thead><tbody>${days.map(([day, v]) =>
+      `<tr><td>${day}</td><td>${v.n}</td><td>${v.right}</td><td>${Math.round(v.right / v.n * 100)}%</td></tr>`).join('')}</tbody></table>`
+      : '<p class="hint">還沒有記錄，做幾題測驗就會出現。</p>'}
+    <h2 class="sub">累計常錯（前 10 個）</h2>${tags(bad.map(([k, v]) => [k, '錯 ' + v.w]), '目前沒有。', 'bad')}
+    <h2 class="sub">累計熟練</h2>${tags(good.map(([k, v]) => [k, '對 ' + v.r]), '答對 3 次以上、正確率八成以上的字會出現在這裡。', 'good')}
+    <p class="hint" style="margin-top:24px">記錄只存在這支手機的瀏覽器。</p>`;
+  view.appendChild(p);
+}
+
 function quizView(view){
   const seg = document.createElement('div');
   seg.className = 'row-seg';
-  seg.innerHTML = '<div class="seg"><button data-m="listen">聽音選字</button><button data-m="read">看字選音</button></div>';
+  seg.innerHTML = '<div class="seg"><button data-m="listen">聽音選字</button><button data-m="read">看字選音</button><button data-m="record">記錄</button></div>';
   seg.querySelectorAll('button').forEach(b => {
     b.setAttribute('aria-pressed', b.dataset.m === state.mode);
     b.onclick = () => { state.mode = b.dataset.m; save(); quiz = null; render(); };
   });
   view.appendChild(seg);
+  if (state.mode === 'record') return records(view);
+  if (quiz && quiz.finished) return quizResult(view);
   view.appendChild(rowChips());
-  if (!quiz) quiz = Object.assign(question(), {right:0, total:0});
+  if (!quiz) quiz = newRound();
   const q = quiz, listen = state.mode === 'listen', done = q.picked !== null;
   const p = document.createElement('div');
   p.innerHTML = `
     <div class="panel">
-      <div class="score"><span>答對 ${q.right} / ${q.total}</span><span>${done ? (q.picked === q.a ? '答對了' : '正確答案：' + show(q.a[0]) + ' ' + q.a[1]) : ''}</span></div>
+      <div class="score"><span>第 ${done ? q.total : q.total + 1} / ${ROUND} 題　答對 ${q.right}</span><span>${done ? (q.picked === q.a ? '答對了' : '正確答案：' + show(q.a[0]) + ' ' + q.a[1]) : ''}</span></div>
       ${listen ? `<button class="speaker" id="play" aria-label="播放發音">${ICON_SOUND}</button><div class="word">點喇叭聽發音，選出正確的假名</div>`
                : `<div class="big">${show(q.a[0])}</div>`}
     </div>
     <div class="opts"></div>
-    ${done && q.picked !== q.a ? '<div class="btns"><button class="btn cta" id="go">下一題</button></div>' : ''}`;
+    ${done ? `<div class="btns"><button class="btn cta" id="go">${q.total >= ROUND ? '看結果' : '下一題'}</button></div>` : ''}`;
   view.appendChild(p);
   q.opts.forEach(k => {
     const b = document.createElement('button');
@@ -538,11 +725,19 @@ function answer(k){
   q.picked = k; q.total++; if (ok) q.right++;
   const lv = state.level[key] || 0;
   state.level[key] = ok ? Math.min(4, lv + 1) : Math.max(0, lv - 2);
+  const kana = show(q.a[0]);
+  for (const table of [q.log, state.stats]) {
+    const v = table[kana] || (table[kana] = {r:0, w:0});
+    ok ? v.r++ : v.w++;
+  }
+  const day = state.days[today()] || (state.days[today()] = {n:0, right:0});
+  day.n++; if (ok) day.right++;
   save(); say(q.a); render();
   if (ok) timer = setTimeout(next, 1100);
 }
 function next(){
-  quiz = Object.assign(question(quiz.a), {right:quiz.right, total:quiz.total});
+  if (quiz.total >= ROUND) { quiz.finished = true; render(); window.scrollTo(0, 0); return; }
+  quiz = Object.assign(question(quiz.a), {right:quiz.right, total:quiz.total, log:quiz.log, finished:false});
   render();
   if (state.mode === 'listen') say(quiz.a);
 }
@@ -552,10 +747,11 @@ function render(){
   clearTimeout(timer);
   [['#script','script'],['#group','group'],['#speed','speed'],['#tabs','tab']].forEach(([s, key]) =>
     document.querySelectorAll(s + ' button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === state[key])));
-  $('#filters').hidden = $('#script').hidden = state.tab === 'notes';
+  $('#filters').hidden = state.tab === 'notes';
+  $('#script').hidden = $('#group').hidden = state.tab === 'notes' || state.tab === 'num';
   const view = $('#view');
   view.innerHTML = '';
-  ({chart, card:cards, write:writeView, quiz:quizView, notes:notesView})[state.tab](view);
+  ({chart, card:cards, write:writeView, quiz:quizView, num:numberView, notes:notesView})[state.tab](view);
 }
 [['#script','script'],['#group','group'],['#speed','speed'],['#tabs','tab']].forEach(([s, key]) =>
   document.querySelectorAll(s + ' button').forEach(b => b.onclick = () => {
