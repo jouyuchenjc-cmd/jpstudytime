@@ -114,6 +114,8 @@ textarea{min-height:140px;resize:vertical;line-height:1.7;margin-top:16px}
 table{width:100%;border-collapse:collapse;background:var(--surface);border-radius:8px;overflow:hidden;font-size:14px}
 th,td{padding:12px 6px;text-align:center;border-bottom:1px solid var(--low)}
 th{font-size:12px;color:var(--text2);font-weight:600}
+.voice{display:flex;align-items:center;gap:16px;margin-bottom:24px;font-size:13px;color:var(--text2);white-space:nowrap}
+.voice select{flex:1;min-width:0;font:inherit;font-size:16px;color:var(--text);background:var(--surface);border:0;border-radius:8px;padding:10px;box-shadow:var(--e1)}
 nav{position:fixed;left:0;right:0;bottom:0;background:var(--surface);box-shadow:0 -2px 8px rgba(44,58,74,.12);padding-bottom:env(safe-area-inset-bottom)}
 nav div{max-width:520px;margin:0 auto;display:flex}
 nav button{flex:1;padding:10px 0 8px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;color:var(--text2)}
@@ -129,6 +131,7 @@ svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-lin
     <div class="seg" id="script"><button data-v="h">平假名</button><button data-v="k">片假名</button></div>
   </header>
   <div id="notice"></div>
+  <label class="voice" id="voicebox" hidden>聲音<select id="voice"></select></label>
   <div class="row-seg" id="filters">
     <div class="seg" id="group"><button data-v="sei">清音</button><button data-v="daku">濁音</button><button data-v="yo">拗音</button></div>
     <div class="seg" id="speed"><button data-v="normal">正常</button><button data-v="slow">慢速</button></div>
@@ -183,6 +186,12 @@ function loadVoice(){
   // 有下載增強版或高級版就優先用
   const good = ja.filter(v => /kyoko|o-ren|hattori|google|nanami/i.test(v.name));
   voice = good.find(v => /premium|enhanced|高級|增強|优化|拡張|プレミアム/i.test(v.name + ' ' + v.voiceURI)) || good[0] || ja[0] || null;
+  // 使用者自己選過就照他的
+  voice = ja.find(v => v.voiceURI === state.voice) || voice;
+  const box = $('#voicebox'), sel = $('#voice');
+  box.hidden = !voice || state.tab === 'notes';
+  sel.replaceChildren(...ja.map(v => new Option(v.name, v.voiceURI, false, v === voice)));
+  sel.onchange = () => { state.voice = sel.value; save(); loadVoice(); speak('アイウエオ'); };
   if (voice) notice('');
   else if (all.length) notice('這台裝置找不到日文語音。請到手機的「文字轉語音 / 語音內容」設定下載日文語音後再開啟。');
 }
@@ -749,6 +758,7 @@ function render(){
   [['#script','script'],['#group','group'],['#speed','speed'],['#tabs','tab']].forEach(([s, key]) =>
     document.querySelectorAll(s + ' button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === state[key])));
   $('#filters').hidden = state.tab === 'notes';
+  $('#voicebox').hidden = state.tab === 'notes' || !$('#voice').options.length;
   $('#script').hidden = $('#group').hidden = state.tab === 'notes' || state.tab === 'num';
   const view = $('#view');
   view.innerHTML = '';
