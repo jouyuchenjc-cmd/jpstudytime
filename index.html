@@ -100,6 +100,7 @@ textarea{min-height:140px;resize:vertical;line-height:1.7;margin-top:16px}
 .num-out{min-height:96px;margin-top:20px;text-align:center}
 .num-kana{font-family:var(--jp);font-size:28px;line-height:1.6;overflow-wrap:anywhere}
 .num-kana span{white-space:nowrap}
+.num-result{font-weight:700;margin-bottom:8px}.num-result.right{color:var(--ok)}.num-result.wrong{color:var(--cta)}
 .num-roma{font-size:15px;font-weight:600;color:var(--primary-dark);margin-top:8px}
 .nums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .nums .btn{flex-direction:column;gap:4px;padding:14px 6px}
@@ -458,6 +459,64 @@ function readTime(h, m){
 }
 let timeText = '';
 let numberText = '';
+let numAsk = null; // 隨機出題：{mode, value, result, guess}
+const partsFor = (mode, value) => {
+  if (mode !== 'time') return (mode === 'people' ? readPeople : readNumber)(Number(value));
+  const [h, m] = value.split(':').map(Number);
+  return readTime(h, m);
+};
+const sayParts = list => speak(kata(list.map(x => x[0]).join('')));
+function randomValue(mode){
+  if (mode === 'time') {
+    const two = n => String(n).padStart(2, '0');
+    return two(Math.random() * 24 | 0) + ':' + two(Math.random() * 60 | 0);
+  }
+  const tops = mode === 'people' ? [11, 21, 100] : [100, 1000, 10000, 100000];
+  const top = tops[Math.random() * tops.length | 0];
+  return String(mode === 'people' ? 1 + (Math.random() * (top - 1) | 0) : Math.random() * top | 0);
+}
+function newAsk(mode){
+  numAsk = {mode, value:randomValue(mode), result:null, guess:''};
+  render();
+  sayParts(partsFor(mode, numAsk.value));
+}
+function askPanel(form, mode){
+  const q = numAsk, clock = mode === 'time', parts = partsFor(mode, q.value);
+  const what = {plain:'數字', people:'人數', time:'時間'}[mode];
+  form.innerHTML = `
+    <p class="hint">聽聽看，在下面${clock ? '選出' : '打出'}你聽到的${what}。</p>
+    <div class="btns" style="margin-top:0"><button class="btn primary" id="again">${ICON_SOUND}再聽一次</button></div>
+    <input id="ans" style="margin-top:20px" ${clock ? 'type="time"' : 'inputmode="numeric" autocomplete="off" placeholder="你的答案"'} aria-label="你的答案">
+    <div class="num-out" aria-live="polite"><div class="num-result"></div><div class="num-kana"></div><div class="num-roma"></div></div>
+    <div class="btns">${q.result === null
+      ? '<button class="btn" id="show">看答案</button><button class="btn cta" id="check">對答案</button>'
+      : '<button class="btn cta" id="more">下一題</button>'}</div>
+    <div class="btns"><button class="btn" id="quit">結束出題</button></div>`;
+  const ans = form.querySelector('#ans'), msg = form.querySelector('.num-result');
+  ans.value = q.guess;
+  ans.oninput = () => { q.guess = ans.value; };
+  form.querySelector('#again').onclick = () => sayParts(parts);
+  form.querySelector('#quit').onclick = () => { numAsk = null; render(); };
+  if (q.result === null) {
+    const check = () => {
+      const raw = ans.value.normalize('NFKC').replace(/[,\s人]/g, '');
+      if (!raw) { msg.textContent = '先填答案，再按「對答案」。'; return; }
+      const ok = clock ? raw.slice(0, 5) === q.value : Number(raw) === Number(q.value);
+      q.result = ok ? 'right' : 'wrong'; render();
+    };
+    form.querySelector('#check').onclick = check;
+    form.querySelector('#show').onclick = () => { q.result = 'shown'; render(); };
+    ans.onkeydown = e => { if (e.key === 'Enter') check(); };
+  } else {
+    ans.readOnly = true;
+    const shown = clock ? q.value : Number(q.value).toLocaleString('en-US') + (mode === 'people' ? '人' : '');
+    msg.textContent = (q.result === 'right' ? '答對了！' : q.result === 'wrong' ? '不對。正確答案是' : '答案是') + ' ' + shown;
+    msg.classList.add(q.result);
+    form.querySelector('.num-kana').textContent = parts.map(x => x[0]).join(' ');
+    form.querySelector('.num-roma').textContent = parts.map(x => x[1]).join(' ');
+    form.querySelector('#more').onclick = () => newAsk(mode);
+  }
+}
 function numberView(view){
   const people = state.numMode === 'people', clock = state.numMode === 'time';
   const read = people ? readPeople : readNumber;
@@ -474,8 +533,7 @@ function numberView(view){
     <p class="hint">${clock ? '常用時間說法，點一下聽發音。30 分也可以說「はん」。' : people ? '常用人數，點一下聽發音。' : '常用數字，點一下聽發音。'}</p>
     <div class="nums"></div>`;
   const input = $('#num'), kana = view.querySelector('.num-kana'), roma = view.querySelector('.num-roma'), hear = $('#nhear');
-  let parts = [], hidden = false;
-  const sayParts = list => speak(kata(list.map(x => x[0]).join('')));
+  let parts = [];
   const update = () => {
     const raw = input.value.normalize('NFKC').replace(/[,\s]/g, '');
     if (clock) timeText = input.value; else numberText = input.value;
@@ -483,31 +541,21 @@ function numberView(view){
     const ok = clock ? !!time : /^\d+$/.test(raw) && Number(raw) <= MAX_NUMBER;
     parts = !ok ? [] : clock ? readTime(Number(time[1]), Number(time[2])) : read(Number(raw));
     hear.disabled = !ok;
-    kana.textContent = hidden ? '？' : ok ? parts.map(x => x[0]).join(' ') : raw ? '請輸入 0 到 999,999,999,999 的整數' : clock ? '選一個時間' : '';
+    kana.textContent = ok ? parts.map(x => x[0]).join(' ') : raw ? '請輸入 0 到 999,999,999,999 的整數' : clock ? '選一個時間' : '';
     // 每段不拆行
-    if (ok && !hidden) kana.replaceChildren(...parts.flatMap(x => {
+    if (ok) kana.replaceChildren(...parts.flatMap(x => {
       const e = document.createElement('span'); e.textContent = x[0]; return [e, ' '];
     }));
-    roma.textContent = hidden ? '先聽，再點這裡看答案' : parts.map(x => x[1]).join(' ');
-    if (clock) input.style.visibility = hidden ? 'hidden' : '';
-    else input.type = hidden ? 'password' : 'text';
+    roma.textContent = parts.map(x => x[1]).join(' ');
   };
   input.value = clock ? timeText : numberText;
-  input.oninput = () => { hidden = false; update(); };
+  input.oninput = update;
   hear.onclick = () => sayParts(parts);
-  view.querySelector('.num-out').onclick = () => { if (hidden) { hidden = false; update(); } };
-  // 隨機出題：藏起答案只播聲音，練聽力
-  $('#nrand').onclick = () => {
-    if (clock) {
-      const two = n => String(n).padStart(2, '0');
-      input.value = two(Math.random() * 24 | 0) + ':' + two(Math.random() * 60 | 0); hidden = true; update(); sayParts(parts); return;
-    }
-    const top = people ? [11, 21, 100][Math.random() * 3 | 0] : [100, 1000, 10000, 100000][Math.random() * 4 | 0];
-    input.value = String(people ? 1 + (Math.random() * (top - 1) | 0) : Math.random() * top | 0); hidden = true; update(); sayParts(parts);
-  };
+  const mode = state.numMode || 'plain';
+  $('#nrand').onclick = () => newAsk(mode);
   view.querySelectorAll('#nmode button').forEach(b => {
     b.setAttribute('aria-pressed', b.dataset.n === (state.numMode || 'plain'));
-    b.onclick = () => { state.numMode = b.dataset.n; numberText = ''; save(); render(); };
+    b.onclick = () => { state.numMode = b.dataset.n; numberText = ''; numAsk = null; save(); render(); };
   });
   const clockList = [['1:00',1,0],['4:00',4,0],['7:00',7,0],['9:00',9,0],['1分',0,1],['3分',0,3],['6分',0,6],['10分',0,10],['30分',0,30]]
     .map(([label, h, m]) => [label, h ? [readTime(h, 0)[1]] : [readTime(0, m)[2]]])
@@ -522,6 +570,12 @@ function numberView(view){
     b.onclick = () => sayParts(list);
     view.querySelector('.nums').appendChild(b);
   });
+  // 出題中：換成作答畫面，並收起下面的常用表（以免偷看到）
+  if (numAsk && numAsk.mode === mode) {
+    askPanel(view.querySelector('.form'), mode);
+    view.querySelectorAll('.form ~ *').forEach(e => e.remove());
+    return;
+  }
   update();
 }
 
