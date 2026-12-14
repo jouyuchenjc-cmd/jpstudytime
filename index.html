@@ -180,7 +180,9 @@ function notice(msg){ const n = $('#notice'); n.textContent = msg; n.style.displ
 function loadVoice(){
   const all = synth.getVoices();
   const ja = all.filter(v => /^ja/i.test(v.lang));
-  voice = ja.find(v => /kyoko|o-ren|google|nanami/i.test(v.name)) || ja[0] || null;
+  // 有下載增強版或高級版就優先用
+  const good = ja.filter(v => /kyoko|o-ren|hattori|google|nanami/i.test(v.name));
+  voice = good.find(v => /premium|enhanced|高級|增強|优化|拡張|プレミアム/i.test(v.name + ' ' + v.voiceURI)) || good[0] || ja[0] || null;
   if (voice) notice('');
   else if (all.length) notice('這台裝置找不到日文語音。請到手機的「文字轉語音 / 語音內容」設定下載日文語音後再開啟。');
 }
@@ -188,14 +190,13 @@ if (synth) { loadVoice(); synth.onvoiceschanged = loadVoice; }
 else notice('這個瀏覽器不支援發音，請改用 Safari 或 Chrome 開啟。');
 function speak(text){
   if (!synth) return;
-  // iOS 16.4 以上：標記為影音播放，嘗試讓靜音模式下也出聲（其他瀏覽器沒有 audioSession，會略過）
-  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
-  synth.cancel();
+  if (synth.speaking || synth.pending) synth.cancel();
   const slow = state.speed === 'slow';
   // iPhone 的語速調整很不明顯，慢速時另外把假名一拍一拍分開唸
   if (slow && /^[\u3041-\u30fc\s]+$/.test(text))
     text = text.replace(/\s/g, '').match(/.[ゃゅょぁぃぅぇぉャュョァィゥェォっッー]*/g).join('、');
-  const u = new SpeechSynthesisUtterance(text);
+  // 開頭加一個停頓，避免第一個音爆掉（例如「ア」聽成「パ」）
+  const u = new SpeechSynthesisUtterance('、' + text);
   u.lang = 'ja-JP'; u.rate = slow ? 0.4 : 1;
   if (voice) u.voice = voice;
   synth.speak(u);
