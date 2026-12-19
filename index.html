@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="五十音">
 <meta name="claude:search" content="手機版日文五十音學習 app：點假名聽發音、翻字卡、做聽音與看字測驗。含平假名、片假名、濁音、拗音。Japanese hiragana and katakana (kana chart, gojuon) trainer with audio and quizzes.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LINE+Seed+JP:wght@400;700&family=Quicksand:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;700&display=swap">
 <style>
 :root{
   --bg:#EDE8DF;--surface:#F5F2EC;--low:#D9D3C7;--text:#2C3A4A;--text2:#5A6A7A;--off:#9AABB8;
@@ -18,7 +18,7 @@
   --ok:#4A7A65;--ok-subtle:#C5D9D2;--bad:#D28187;--bad-subtle:#E9D7D5;
   --e1:0 1px 3px rgba(44,58,74,.12),0 1px 2px rgba(44,58,74,.08);
   --e2:0 4px 8px rgba(44,58,74,.12),0 2px 4px rgba(44,58,74,.08);
-  --jp:'Hiragino Sans','Hiragino Kaku Gothic ProN','Noto Sans JP','Yu Gothic',sans-serif;
+  --jp:'LINE Seed JP','Hiragino Sans','Hiragino Kaku Gothic ProN','Noto Sans JP','Yu Gothic',sans-serif;
 }
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 body{background:var(--bg);color:var(--text);font-family:'Quicksand','Noto Sans TC',sans-serif;touch-action:manipulation;-webkit-user-select:none;user-select:none}
@@ -64,6 +64,7 @@ h1{font-size:20px;font-weight:600;white-space:nowrap}
 .opts{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:28px}
 .opt{background:var(--surface);border-radius:8px;box-shadow:var(--e1);padding:18px 8px;font-size:26px;font-weight:600;font-family:var(--jp);min-height:76px}
 .opt .ok-kana{display:block;font-size:30px;line-height:1.2}.opt .ok-rom{display:block;font-size:15px;font-weight:500;font-family:var(--en,inherit);opacity:.8;margin-top:2px}
+.opt.w{font-size:22px}.opt.w .ok-kana{font-size:22px}
 .opt.right{background:var(--ok);color:#F5F2EC}
 .opt.wrong{background:var(--bad-subtle);box-shadow:inset 0 0 0 2px var(--bad)}
 .score{display:flex;justify-content:space-between;font-size:13px;color:var(--text2);margin-bottom:16px}
@@ -169,7 +170,7 @@ const ICON_SOUND = '<svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4zM15.5 
 const KEY = 'gojuon-v1';
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
-const state = Object.assign({script:'h', group:'sei', speed:'normal', tab:'chart', mode:'listen', pen:'trace', days:{}, stats:{}, rows:{sei:[0], daku:[0], yo:[0]}, level:{}}, saved);
+const state = Object.assign({script:'h', group:'sei', speed:'normal', tab:'chart', mode:'listen', pen:'trace', days:{}, stats:{}, rows:{sei:[0], daku:[0], yo:[0]}, level:{}, unit:'kana'}, saved);
 // 舊版存的是語速數字，換成 normal / slow
 if (state.speed !== 'slow' && state.speed !== 'normal') state.speed = state.speed === '0.5' ? 'slow' : 'normal';
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
@@ -693,10 +694,69 @@ function notesView(view){
   fill(); refreshNotes();
 }
 
+
+// ---- 單字 ----
+// 單字只用平假名；羅馬拼音由字表自動組出來
+const WORDS = `あい:愛 あお:青色 いえ:家 いい:好 うえ:上面 おい:外甥 あう:見面 いう:說 おう:追
+かき:柿子 くき:莖 きく:菊花／聽 かく:寫 こけ:青苔
+あか:紅色 あき:秋天 あさ:早晨 あし:腳 あめ:雨 いし:石頭 いす:椅子 いぬ:狗 いけ:池塘 うた:歌 うし:牛 うみ:海 うそ:謊言 えき:車站 えび:蝦子 おか:山丘 おと:聲音 おに:鬼
+かお:臉 かさ:雨傘 かぜ:風／感冒 かみ:紙／頭髮 かめ:烏龜 からだ:身體 きた:北方 きって:郵票 くすり:藥 くつ:鞋子 くち:嘴巴 くも:雲 くるま:車子
+けさ:今天早上 こえ:聲音 ここ:這裡 こころ:心 さかな:魚 さくら:櫻花 さけ:酒 さる:猴子 しお:鹽 しろ:白色 すし:壽司 すき:喜歡 せかい:世界 そら:天空
+たけ:竹子 たまご:蛋 つき:月亮 て:手 てがみ:信 とり:鳥 なつ:夏天 なまえ:名字 にく:肉 にわ:庭院 ぬの:布 ねこ:貓 のり:海苔
+はな:花／鼻 はし:筷子／橋 はる:春天 ひと:人 ひる:白天 ふね:船 ふゆ:冬天 へや:房間 ほし:星星 ほん:書 まど:窗戶 みず:水 みみ:耳朵 みち:道路 むし:蟲 め:眼睛 もも:桃子 やま:山 ゆき:雪 ゆめ:夢 よる:夜晚 りんご:蘋果 るす:不在家 れきし:歷史 ろく:六 わたし:我
+ちち:爸爸 はは:媽媽 なな:七 まめ:豆子 ほほ:臉頰 しし:獅子 たて:直 てつ:鐵 ひふ:皮膚 るり:琉璃
+がくせい:學生 ごはん:飯 ともだち:朋友 でんわ:電話 かばん:包包 ぶた:豬 じかん:時間 ぜんぶ:全部 かぎ:鑰匙 ぎんこう:銀行 おんがく:音樂 へび:蛇 ぱん:麵包 ぺん:筆 ざっし:雜誌 だいがく:大學 かぞく:家人 ばなな:香蕉 ぼうし:帽子 からす:烏鴉 さいふ:錢包 とけい:時鐘 でぐち:出口 げんき:有精神 ごご:下午 ごま:芝麻 ばば:奶奶 ぼく:我(男生) ぶどう:葡萄 びる:大樓 ぐあい:狀況 かげ:影子 ずっと:一直 ぞう:大象 ざる:竹籃 ぬぐ:脫 ねぎ:蔥 へた:不擅長 ぱぱ:爸爸 ぴあの:鋼琴 ぽけっと:口袋
+しゃしん:照片 きょう:今天 ちょっと:一點點 りょこう:旅行 びょういん:醫院 おちゃ:茶 しゅくだい:作業 ぎゅうにゅう:牛奶 じゅうしょ:地址 ひゃく:一百 きゃく:客人 かいしゃ:公司 べんきょう:讀書 じゃま:妨礙 にんぎょう:娃娃 しょくじ:用餐 ひょう:表 みょう:奇妙`.split(/\s+/).map(x => x.split(':'));
+const MORA = {};
+Object.values(DATA).forEach(g => items(g).forEach(k => MORA[k[0]] = k[1]));
+function moras(w){
+  const out = [];
+  for (let i = 0; i < w.length; i++) {
+    if (w[i] === 'っ') { out.push('っ'); continue; }
+    const two = w.slice(i, i + 2);
+    if (MORA[two]) { out.push(two); i++; } else out.push(w[i]);
+  }
+  return out;
+}
+function romaji(w){
+  let r = '', small = false;
+  for (const m of moras(w)) {
+    if (m === 'っ') { small = true; continue; }
+    let x = MORA[m];
+    if (small) { x = (x.startsWith('ch') ? 't' : x[0]) + x; small = false; }
+    r += x;
+  }
+  return r;
+}
+const ALL_WORDS = WORDS.map(([w, mean]) => [w, romaji(w), mean]);
+// 目前勾選的行能組成的單字：清音看清音行；濁音、拗音會再加上全部清音，但至少要用到一個新學的音
+function wordPool(){
+  const rowsOf = g => items(state.rows[g].map(i => DATA[g][i]));
+  const base = state.group === 'sei' ? rowsOf('sei') : items(DATA.sei);
+  const focus = state.group === 'sei' ? null : new Set(rowsOf(state.group).map(k => k[0]));
+  const ok = new Set(base.concat(rowsOf(state.group)).map(k => k[0]));
+  return ALL_WORDS.filter(([w]) => {
+    const ms = moras(w);
+    return ms.every(m => m === 'っ' || ok.has(m)) && (!focus || ms.some(m => focus.has(m)));
+  });
+}
+
 // ---- 測驗 ----
 let quiz = null, timer = null;
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function wordQuestion(prev){
+  const list = wordPool();
+  const weighted = list.flatMap(k => Array(Math.max(1, 5 - (state.level[id(k)] || 0))).fill(k));
+  let a;
+  do a = weighted[Math.random() * weighted.length | 0]; while (list.length > 1 && prev && a[0] === prev[0]);
+  // 干擾選項：長度相近的優先，讀音不重複
+  const others = shuffle(list.filter(k => k[1] !== a[1])).sort((x, y) => Math.abs(x[0].length - a[0].length) - Math.abs(y[0].length - a[0].length));
+  const opts = [a], used = new Set([a[1]]);
+  for (const k of others) { if (opts.length === 4) break; if (!used.has(k[1])) { used.add(k[1]); opts.push(k); } }
+  return {a, opts:shuffle(opts), picked:null};
+}
 function question(prev){
+  if (state.unit === 'word') return wordQuestion(prev);
   const list = pool();
   // 越不熟的字出現機率越高
   const weighted = list.flatMap(k => Array(Math.max(1, 5 - (state.level[id(k)] || 0))).fill(k));
@@ -761,16 +821,43 @@ function quizView(view){
   });
   view.appendChild(seg);
   if (state.mode === 'record') return records(view);
+  const unitBox = document.createElement('div');
+  unitBox.className = 'row-seg';
+  unitBox.innerHTML = '<div class="seg"><button data-u="kana">單個假名</button><button data-u="word">單字</button></div>';
+  unitBox.querySelectorAll('button').forEach(b => {
+    b.setAttribute('aria-pressed', b.dataset.u === state.unit);
+    b.onclick = () => { state.unit = b.dataset.u; save(); quiz = null; render(); };
+  });
+  view.appendChild(unitBox);
+  const isWord = state.unit === 'word';
   if (quiz && quiz.finished) return quizResult(view);
   view.appendChild(rowChips());
+  if (isWord) {
+    const n = wordPool().length;
+    if (n < 4) {
+      const m = document.createElement('p');
+      m.className = 'hint';
+      m.textContent = `這幾行能組成的單字只有 ${n} 個，請在上面多選幾行（或選「全部」）。`;
+      view.appendChild(m);
+      return;
+    }
+    if (!quiz) {
+      const m = document.createElement('p');
+      m.className = 'hint';
+      m.textContent = `目前勾選的行可以組成 ${n} 個單字。`;
+      view.appendChild(m);
+    }
+  }
   if (!quiz) quiz = newRound();
   const q = quiz, listen = state.mode === 'listen', done = q.picked !== null;
   const p = document.createElement('div');
   p.innerHTML = `
     <div class="panel">
       <div class="score"><span>第 ${done ? q.total : q.total + 1} / ${ROUND} 題　答對 ${q.right}</span><span>${done ? (q.picked === q.a ? '答對了' : '正確答案：' + show(q.a[0]) + ' ' + q.a[1]) : ''}</span></div>
-      ${listen ? `<button class="speaker" id="play" aria-label="播放發音">${ICON_SOUND}</button><div class="word">點喇叭聽發音，選出正確的假名</div>`
-               : `<div class="big">${show(q.a[0])}</div>`}
+      ${listen ? `<button class="speaker" id="play" aria-label="播放發音">${ICON_SOUND}</button><div class="word">點喇叭聽發音，選出正確的${isWord ? '單字' : '假名'}</div>`
+               : `<div class="big" style="${isWord ? 'font-size:' + (q.a[0].length <= 2 ? 88 : q.a[0].length <= 4 ? 64 : 48) + 'px' : ''}">${show(q.a[0])}</div>`}
+      ${isWord && done ? `<div class="word"><em>${q.a[1]}</em>　${q.a[2]}</div>` : ''}
+      ${isWord && !done && !listen ? '<div class="word">這個字怎麼唸？</div>' : ''}
     </div>
     <div class="opts"></div>
     ${done ? `<div class="btns"><button class="btn cta" id="go">${q.total >= ROUND ? '看結果' : '下一題'}</button></div>` : ''}`;
@@ -778,7 +865,8 @@ function quizView(view){
   q.opts.forEach(k => {
     const b = document.createElement('button');
     b.className = 'opt' + (done && k === q.a ? ' right' : done && k === q.picked ? ' wrong' : '');
-    if (done) b.innerHTML = `<span class="ok-kana">${show(k[0])}</span><span class="ok-rom">${k[1]}</span>`;
+    if (isWord) b.classList.add('w');
+    if (done) b.innerHTML = `<span class="ok-kana">${show(k[0])}</span><span class="ok-rom">${k[1]}${isWord ? '<br>' + k[2] : ''}</span>`;
     else b.textContent = listen ? show(k[0]) : k[1];
     b.onclick = () => done ? say(k) : answer(k);
     p.querySelector('.opts').appendChild(b);
